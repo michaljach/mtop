@@ -39,17 +39,18 @@ func main() {
 
 // snapshotOnce collects one frame; rates need two samples, so it waits one interval.
 func snapshotOnce(interval time.Duration, demo bool) view {
-	w, _, err := term.GetSize(os.Stdout.Fd())
+	w, h, err := term.GetSize(os.Stdout.Fd())
 	if err != nil || w <= 0 {
-		w = 80
+		w, h = 80, 0 // not a terminal: keep the compact view
 	}
 	if demo {
 		v := demoView()
-		v.width, v.interval = w, interval
+		v.width, v.height, v.interval = w, h, interval
 		return v
 	}
-	c := newSystemCollector()
+	c, pc := newSystemCollector(), newProcCollector()
 	time.Sleep(interval)
 	sys := c.collect()
-	return view{width: w, interval: interval, status: "live", sys: &sys, gpu: collectGPU(), docker: collectDocker()}
+	return view{width: w, height: h, interval: interval, status: "live", sys: &sys,
+		gpu: collectGPU(), docker: collectDocker(), procs: pc.collect()}
 }

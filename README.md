@@ -17,6 +17,7 @@
   - NVIDIA via `nvidia-smi`: utilisation, temperature, VRAM, power, fan, and per-process VRAM
   - Apple Silicon: utilisation, GPU memory, and CPU/GPU temperatures read from the SMC (no root needed)
 - **Docker**: running counts per compose project, health checks, and memory/CPU per container
+- **Processes**: when the terminal is tall enough, the busiest processes by CPU (then memory) fill the remaining rows, up to 20. On a short terminal the view stays compact.
 
 Sections whose data isn't available (no GPU, no Docker) are hidden. Bars are green below 75%, yellow from 75% and red from 90%. Per-process and per-container bars are blue.
 

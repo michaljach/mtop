@@ -10,26 +10,31 @@ type (
 	sysMsg    SystemSnapshot
 	gpuMsg    struct{ gpu *GPUStat }
 	dockerMsg struct{ docker *DockerSnapshot }
+	procsMsg  []Proc
 )
 
 type model struct {
 	interval time.Duration
 	demo     bool
 	width    int
+	height   int
 
 	collector *systemCollector
+	procColl  *procCollector
 	sys       *SystemSnapshot
 	gpu       *GPUStat
 	docker    *DockerSnapshot
+	procs     []Proc
 }
 
 func newModel(interval time.Duration, demo bool) model {
 	m := model{interval: interval, demo: demo, width: 80}
 	if demo {
 		v := demoView()
-		m.sys, m.gpu, m.docker = v.sys, v.gpu, v.docker
+		m.sys, m.gpu, m.docker, m.procs = v.sys, v.gpu, v.docker, v.procs
 	} else {
 		m.collector = newSystemCollector()
+		m.procColl = newProcCollector()
 	}
 	return m
 }
@@ -39,7 +44,7 @@ func (m model) Init() tea.Cmd {
 	if m.demo {
 		return nil
 	}
-	return tea.Batch(m.pollSystem(0), m.pollGPU(0), m.pollDocker(0))
+	return tea.Batch(m.pollSystem(0), m.pollGPU(0), m.pollDocker(0), m.pollProcs(m.interval))
 }
 
 func after(d time.Duration, f func() tea.Msg) tea.Cmd {
@@ -62,6 +67,11 @@ func (m model) pollDocker(d time.Duration) tea.Cmd {
 	return after(d, func() tea.Msg { return dockerMsg{collectDocker()} })
 }
 
+func (m model) pollProcs(d time.Duration) tea.Cmd {
+	c := m.procColl
+	return after(d, func() tea.Msg { return procsMsg(c.collect()) })
+}
+
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
@@ -70,7 +80,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 	case tea.WindowSizeMsg:
-		m.width = msg.Width
+		m.width, m.height = msg.Width, msg.Height
+	case procsMsg:
+		m.procs = msg
+		return m, m.pollProcs(m.interval)
 	case sysMsg:
 		s := SystemSnapshot(msg)
 		m.sys = &s
@@ -96,5 +109,5 @@ func (m model) View() string {
 	if m.demo {
 		status = "demo"
 	}
-	return render(view{width: m.width, interval: m.interval, status: status, sys: m.sys, gpu: m.gpu, docker: m.docker})
+	return render(view{width: m.width, height: m.height, procs: m.procs, interval: m.interval, status: status, sys: m.sys, gpu: m.gpu, docker: m.docker})
 }

@@ -44,5 +44,15 @@ func demoView() view {
 				{Name: "buildx_buildkit_bench_builder0", MemPerc: 0, Mem: 10 * mib, CPU: 0},
 			},
 		},
+		procs: []Proc{
+			{PID: 48211, Name: "llama-server", CPU: 104, Mem: 11795 * mib},
+			{PID: 1290, Name: "dockerd", CPU: 6, Mem: 182 * mib},
+			{PID: 2214, Name: "AdGuardHome", CPU: 2, Mem: 425 * mib},
+			{PID: 907, Name: "tailscaled", CPU: 1, Mem: 64 * mib},
+			{PID: 3001, Name: "node", CPU: 1, Mem: 170 * mib},
+			{PID: 3377, Name: "gunicorn", CPU: 0, Mem: 213 * mib},
+			{PID: 612, Name: "sshd", CPU: 0, Mem: 9 * mib},
+			{PID: 1, Name: "systemd", CPU: 0, Mem: 12 * mib},
+		},
 	}
 }

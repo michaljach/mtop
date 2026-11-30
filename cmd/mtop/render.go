@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -148,11 +149,13 @@ func uptimeStr(d time.Duration) string {
 // view is everything the renderer needs for one frame.
 type view struct {
 	width    int
+	height   int // 0 when unknown; the process list needs it
 	interval time.Duration
 	status   string // shown after the dot, e.g. "live"
 	sys      *SystemSnapshot
 	gpu      *GPUStat
 	docker   *DockerSnapshot
+	procs    []Proc // sorted heaviest first
 }
 
 func render(v view) string {
@@ -176,6 +179,14 @@ func render(v view) string {
 	}
 	if v.docker != nil {
 		renderDocker(line, v)
+	}
+	// The process list only fills height left over by the compact view
+	// (+2 for the footer), so short terminals look exactly as before.
+	if v.height > 0 {
+		used := strings.Count(b.String(), "\n") + 2
+		if rows := min(v.height-used-2, maxProcRows); rows >= minProcRows {
+			renderProcs(line, v, rows)
+		}
 	}
 
 	line("")
@@ -305,5 +316,28 @@ func renderDocker(line func(string), v view) {
 			styleText.Render(rpad(pctStr(c.MemPerc), 5)) + "   " +
 			styleText.Render(rpad(sizeStr(float64(c.Mem)), 8)) + "   " +
 			styleDim.Render("cpu "+pctStr(c.CPU)))
+	}
+}
+
+const (
+	minProcRows = 3  // below this the section isn't worth its header
+	maxProcRows = 20 // beyond this the list is noise
+)
+
+func renderProcs(line func(string), v view, rows int) {
+	if len(v.procs) == 0 {
+		return
+	}
+	section(line, v.width, "PROCESSES", "")
+	procs := v.procs[:min(rows, len(v.procs))]
+	lw := 7
+	for _, p := range procs {
+		lw = max(lw, len([]rune(truncate(p.Name, 20)))+2)
+	}
+	for _, p := range procs {
+		line(styleText.Render(pad(truncate(p.Name, 20), lw)) + bar(p.CPU, blue, barWidth) + "  " +
+			styleText.Render(rpad(pctStr(p.CPU), 5)) + "   " +
+			styleText.Render(rpad(sizeStr(float64(p.Mem)), 8)) + "   " +
+			styleDim.Render("pid "+strconv.Itoa(p.PID)))
 	}
 }

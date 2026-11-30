@@ -1,7 +1,10 @@
 package main
 
 import (
+	"math"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/shirou/gopsutil/v3/disk"
 )
@@ -92,5 +95,57 @@ func TestSizeFormat(t *testing.T) {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
+	}
+}
+
+func TestParseCPUTime(t *testing.T) {
+	for in, want := range map[string]float64{
+		"635:53.77":  635*60 + 53.77, // macOS
+		"0:00.01":    0.01,
+		"01:02:03":   3723, // Linux
+		"2-01:00:00": 2*86400 + 3600,
+	} {
+		if got, ok := parseCPUTime(in); !ok || math.Abs(got-want) > 1e-6 {
+			t.Errorf("parseCPUTime(%q) = %v, %v; want %v", in, got, ok, want)
+		}
+	}
+	if _, ok := parseCPUTime("TIME"); ok {
+		t.Error("parseCPUTime accepted a header")
+	}
+}
+
+func TestParsePS(t *testing.T) {
+	out := "  17583 635:53.77 1279632 /Users/x/.opencode/bin/opencode\n" +
+		"  901 0:01.00   2048 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome Helper\n" +
+		"  12 00:00:05 100 kworker/0:1\n"
+	procs, cpu := parsePS(out)
+	if len(procs) != 3 {
+		t.Fatalf("got %d procs", len(procs))
+	}
+	if procs[0].Name != "opencode" || procs[0].Mem != 1279632*kib || cpu[17583] != 635*60+53.77 {
+		t.Errorf("row 0 = %+v", procs[0])
+	}
+	if procs[1].Name != "Google Chrome Helper" {
+		t.Errorf("name with spaces = %q", procs[1].Name)
+	}
+	if procs[2].Name != "kworker/0:1" {
+		t.Errorf("row 2 = %+v", procs[2])
+	}
+}
+
+func TestProcsOnlyWhenTall(t *testing.T) {
+	v := demoView()
+	v.width, v.interval = 80, 2*time.Second
+	v.height = 30
+	if strings.Contains(render(v), "PROCESSES") {
+		t.Error("short terminal should keep the compact view")
+	}
+	v.height = 60
+	out := render(v)
+	if !strings.Contains(out, "PROCESSES") {
+		t.Fatal("tall terminal should show processes")
+	}
+	if n := strings.Count(out, "\n") + 1; n > v.height {
+		t.Errorf("frame is %d lines, terminal %d", n, v.height)
 	}
 }
