@@ -148,14 +148,15 @@ func uptimeStr(d time.Duration) string {
 
 // view is everything the renderer needs for one frame.
 type view struct {
-	width    int
-	height   int // 0 when unknown; the process list needs it
-	interval time.Duration
-	status   string // shown after the dot, e.g. "live"
-	sys      *SystemSnapshot
-	gpu      *GPUStat
-	docker   *DockerSnapshot
-	procs    []Proc // sorted heaviest first
+	width     int
+	height    int // 0 when unknown; the process list needs it
+	interval  time.Duration
+	status    string // shown after the dot, e.g. "live"
+	sys       *SystemSnapshot
+	gpu       *GPUStat
+	docker    *DockerSnapshot
+	procs     []Proc // sorted heaviest first
+	hideProcs bool   // toggled with h
 }
 
 func render(v view) string {
@@ -182,15 +183,22 @@ func render(v view) string {
 	}
 	// The process list only fills height left over by the compact view
 	// (+2 for the footer), so short terminals look exactly as before.
-	if v.height > 0 {
+	// The h hint only appears when there is room for the list.
+	footer := "ctrl-c to exit"
+	if v.height > 0 && len(v.procs) > 0 {
 		used := strings.Count(b.String(), "\n") + 2
 		if rows := min(v.height-used-2, maxProcRows); rows >= minProcRows {
-			renderProcs(line, v, rows)
+			if v.hideProcs {
+				footer += " · h to show list"
+			} else {
+				renderProcs(line, v, rows)
+				footer += " · h to hide list"
+			}
 		}
 	}
 
 	line("")
-	b.WriteString(styleDim.Render("ctrl-c to exit"))
+	b.WriteString(styleDim.Render(footer))
 	return b.String()
 }
 

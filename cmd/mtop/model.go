@@ -25,6 +25,7 @@ type model struct {
 	gpu       *GPUStat
 	docker    *DockerSnapshot
 	procs     []Proc
+	hideProcs bool
 }
 
 func newModel(interval time.Duration, demo bool) model {
@@ -78,6 +79,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "ctrl+c", "q", "esc":
 			return m, tea.Quit
+		case "h":
+			m.hideProcs = !m.hideProcs
 		}
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -109,5 +112,5 @@ func (m model) View() string {
 	if m.demo {
 		status = "demo"
 	}
-	return render(view{width: m.width, height: m.height, procs: m.procs, interval: m.interval, status: status, sys: m.sys, gpu: m.gpu, docker: m.docker})
+	return render(view{width: m.width, height: m.height, procs: m.procs, hideProcs: m.hideProcs, interval: m.interval, status: status, sys: m.sys, gpu: m.gpu, docker: m.docker})
 }

@@ -148,4 +148,16 @@ func TestProcsOnlyWhenTall(t *testing.T) {
 	if n := strings.Count(out, "\n") + 1; n > v.height {
 		t.Errorf("frame is %d lines, terminal %d", n, v.height)
 	}
+	if !strings.Contains(out, "h to hide list") {
+		t.Error("tall terminal should show the hide hint")
+	}
+	v.hideProcs = true
+	out = render(v)
+	if strings.Contains(out, "PROCESSES") || !strings.Contains(out, "h to show list") {
+		t.Error("hidden list should be gone with a show hint")
+	}
+	v.height = 30
+	if strings.Contains(render(v), "h to") {
+		t.Error("short terminal should not show the h hint")
+	}
 }
